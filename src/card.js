@@ -28,7 +28,7 @@ import {
   takeQuota,
 } from './logic.js';
 
-const VERSION = '0.1.0';
+const VERSION = '0.1.1';
 const DESIGN_W = 1280;
 const DESIGN_H = 1024;
 const SEC = 1000;
@@ -91,7 +91,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .chip.on{box-shadow:0 0 0 2.5px var(--accent)}
 
 .starts{display:flex;gap:8px;align-items:stretch}
-.starts button{flex:1 1 auto;min-width:0;background:var(--card);border-radius:10px;padding:0 14px;font-size:15px;font-weight:700;color:var(--muted);display:flex;align-items:center;justify-content:center;gap:8px;border:1.5px solid transparent}
+.starts button{flex:1 1 auto;min-width:min-content;background:var(--card);border-radius:10px;padding:0 9px;font-size:15px;line-height:17px;text-align:center;font-weight:700;color:var(--muted);display:flex;align-items:center;justify-content:center;gap:8px;border:1.5px solid transparent}
 .starts button.on{color:var(--text);border-color:var(--text)}
 .starts button small{font-size:12.5px;font-weight:600;color:var(--muted);white-space:nowrap}
 
@@ -111,8 +111,8 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .kr{display:grid;align-items:center;gap:10px;grid-template-columns:50px minmax(0,1fr) 58px 58px 48px 62px;height:46px;border-top:1px solid var(--line);font-size:16px;flex:none}
 .kr:first-child{border:0}.kr .to{font-weight:600}.kr .st{font-size:13px;color:var(--muted);white-space:nowrap}.kr .mi{color:var(--text);font-weight:700}
 
-.zl{display:flex;flex-direction:column;flex:1;min-height:0}
-.z{display:grid;width:100%;align-items:center;gap:0 12px;grid-template-columns:minmax(0,1fr) 62px 118px 16px;flex:1;max-height:62px;border-top:1px solid var(--line)}
+.zl{display:flex;flex-direction:column;flex:1;min-height:0;overflow-y:auto;scrollbar-width:none}
+.z{display:grid;width:100%;align-items:center;gap:0 12px;grid-template-columns:minmax(0,1fr) 62px 118px 16px;flex:1 0 46px;max-height:62px;border-top:1px solid var(--line)}
 .z:first-child{border-top:0}
 .z .n{font-size:16px;font-weight:700;display:block}
 .z .rt{display:flex;align-items:center;gap:5px;margin-top:3px;font-size:12.5px;color:var(--muted);min-width:0}
@@ -359,7 +359,10 @@ class HaPublictransportCard extends HTMLElement {
   async _loadDep(i, now) {
     const s = this._starts[i];
     const json = await this._get(`dep${i}`, 'v5/stoptimes', { ...this._stopParams(s), time: new Date(now - MIN).toISOString(), n: '40' }, MIN);
-    if (json) this._dep[i] = { t: now, list: departures(json, s, this._opts) };
+    if (!json) return;
+    // Selten bediente Haltestellen: der Dienst liefert auch Abfahrten in Tagen oder Wochen, die gehören nicht auf die Tafel.
+    const all = departures(json, s, this._opts);
+    this._dep[i] = { t: now, list: all.filter((d) => d.t < now + 24 * 60 * MIN), later: all.find((d) => d.t >= now + 24 * 60 * MIN) };
   }
 
   async _loadDay(i, now) {
@@ -453,7 +456,7 @@ class HaPublictransportCard extends HTMLElement {
     if (dep) {
       const n = dep.list.find((d) => !d.gone && d.t - (s.walk || 0) * MIN >= t - 30 * SEC);
       const m = n ? minutesTo(n.t, t) : 0;
-      text = n ? `${s.name}: ${n.rail ? 'Bahn' : 'Bus'} ${n.line} nach ${n.to} ${m <= 0 ? 'jetzt' : `in ${inText(m)}`}, um ${hhmm(n.t)}` : `${s.name}: gerade keine Abfahrten`;
+      text = n ? `${s.name}: ${n.rail ? 'Bahn' : 'Bus'} ${n.line} nach ${n.to} ${m <= 0 ? 'jetzt' : `in ${inText(m)}`}, um ${hhmm(n.t)}` : `${s.name}: keine Abfahrten in den nächsten 24 Stunden`;
     } else if (this._err['v5/stoptimes']) text = 'Keine Verbindung zum Fahrplandienst';
     const date = now.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
     return `<div class="ico">${ic('tram')}</div>
@@ -474,7 +477,7 @@ class HaPublictransportCard extends HTMLElement {
     const t = now.getTime();
     const s = this._starts[this._start];
     this._mounted = 'ab';
-    const starts = this._starts.map((x, i) => `<button data-a="start" data-v="${i}" class="${i === this._start ? 'on' : ''}"><span class="ell">${esc(x.name)}</span>${x.walk ? `<small>${esc(x.walk)} min</small>` : ''}</button>`).join('');
+    const starts = this._starts.map((x, i) => `<button data-a="start" data-v="${i}" class="${i === this._start ? 'on' : ''}"><span>${esc(x.name)}</span>${x.walk ? `<small>${esc(x.walk)} min</small>` : ''}</button>`).join('');
     this._stage.innerHTML = `<div class="c head wide">${this._headHtml(now)}</div>
       <div class="starts wide">${starts}</div>
       <div class="c">${this._leftHtml(s, t)}</div>
@@ -493,10 +496,16 @@ class HaPublictransportCard extends HTMLElement {
     const day = this._tt[`${this._start}|${serviceDay(t)}`];
     const known = day && day.length ? day : data.list;
     if (useBoard(s, known)) return this._boardHtml(s, list, t, true);
-    if (!list.length) return `<h3>${esc(s.name)}</h3><div class="empty">Gerade keine Abfahrten.</div>`;
+    if (!list.length) return `<h3>${esc(s.name)}</h3><div class="empty"><div>${this._noneHtml(data.later)}</div></div>`;
     const lines = linesOf(known).filter((l) => !l.night).map((l) => `${l.rail ? 'Bahn' : 'Bus'} ${l.line}`).join(', ');
     const groups = splitDirections(list, s).slice(0, 2);
     return `<h3>${esc(s.name)}<span class="r">${esc(lines)}</span></h3><div class="dirs">${groups.map((g) => this._dirHtml(g, s, t)).join('')}</div>`;
+  }
+
+  _noneHtml(d) {
+    if (!d) return 'Gerade keine Abfahrten.';
+    const day = new Date(d.t).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+    return `In den nächsten 24 Stunden keine Abfahrten.<br>Die nächste: <b>${d.rail ? 'Bahn' : 'Bus'} ${esc(d.line)}</b> nach ${esc(d.to)}, ${esc(day)}, <b>${hhmm(d.t)}</b>`;
   }
 
   _dirHtml(g, s, t) {
