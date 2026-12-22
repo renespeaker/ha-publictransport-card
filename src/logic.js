@@ -62,7 +62,9 @@ export function departures(json, start, opts = {}) {
   const hit = all.filter((s) => norm(s.place.name).includes(want));
   const seen = new Set();
   const out = [];
-  for (const s of hit.length ? hit : all) {
+  // Ohne Treffer gilt der Umkreis nur, wenn er eine einzige Haltestelle enthält, sonst stünden fremde Abfahrten unter dem Namen.
+  const one = new Set(all.map((s) => s.place.name)).size <= 1;
+  for (const s of hit.length || !one ? hit : all) {
     const plan = ms(s.place.scheduledDeparture || s.place.departure);
     const t = ms(s.place.departure || s.place.scheduledDeparture);
     const line = lineName(s);

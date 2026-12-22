@@ -37,7 +37,7 @@ Danach eine Ansicht vom Typ **Panel (eine Karte)** anlegen, siehe [Beispiel](exa
 | Option | Bedeutung |
 |---|---|
 | `starts` | **Pflicht.** Haltestellen mit `name`, `lat`, `lon`. Dazu möglich: `walk` (Fußweg in min), `radius` (Suchkreis in m, Standard 150), `match` (Name beim Dienst, falls er anders heißt), `view: board` oder `view: directions`, `directions` (Liste aus `name`, `sub`, `match`) |
-| `destinations` | Ziele mit `name`, `lat`, `lon` (bis zu 8 passen) |
+| `destinations` | Ziele mit `name`, `lat`, `lon` (9 passen, bei mehr lässt sich die Liste schieben) |
 | `board` | Name einer Haltestelle aus `starts` für die zweite Tafel rechts |
 | `rail_lines` | Linien, die als Bahn gelten sollen, auch wenn der Dienst sie als Bus meldet |
 | `strip` | Ortsnamen, die vor Haltestellen weggelassen werden |

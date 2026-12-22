@@ -44,6 +44,8 @@ test('Abfahrten: Verspätung, Ausfall, nur die gewählte Haltestelle, keine Dopp
   assert.equal(l.find((d) => d.tripId === 'u').gone, true);
   assert.equal(l.find((d) => d.tripId === 'y').delay, null);
   assert.deepEqual(L.departures(null, { name: 'x' }), []);
+  const two = { stopTimes: [ev(), ev({ tripId: 'v', place: { name: 'Anderer Halt' } })] };
+  assert.equal(L.departures(two, { name: 'Fehlt' }).length, 0);
   // Straße/Str. ist dasselbe
   assert.equal(L.departures({ stopTimes: [ev({ place: { name: 'Bergstr.' } }), ev({ tripId: 'z' })] }, { name: 'Bergstraße' }).length, 1);
 });
