@@ -208,7 +208,8 @@ function liveJourney(j, deps) {
   const r = j.rides[0];
   const d = r.tripId && (deps || []).find((x) => x.tripId === r.tripId);
   const dep = d ? d.t : r.start;
-  const walk = j.legs[0].walk ? j.legs[0].sec * 1000 : 0;
+  // Wege bis 2 min führen nur zum Steig derselben Haltestelle und stecken schon im Fußweg von zu Hause.
+  const walk = j.legs[0].walk && j.legs[0].sec > 120 ? j.legs[0].sec * 1000 : 0;
   return { ...j, dep, leave: dep - walk, delay: d ? d.delay : r.live ? Math.round((r.start - r.plan) / MIN) : null, gone: !!(d && d.gone) };
 }
 /** Was als Nächstes erreichbar ist: noch nicht weg, früheste Ankunft zuerst; Umwege, die später ankommen, fallen raus. */
@@ -377,7 +378,7 @@ function takeQuota(state, now, max, n = 1) {
 }
 
 
-const VERSION = '0.1.1';
+const VERSION = '0.1.2';
 const DESIGN_W = 1280;
 const DESIGN_H = 1024;
 const SEC = 1000;
@@ -440,9 +441,9 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .chip.on{box-shadow:0 0 0 2.5px var(--accent)}
 
 .starts{display:flex;gap:8px;align-items:stretch}
-.starts button{flex:1 1 auto;min-width:min-content;background:var(--card);border-radius:10px;padding:0 9px;font-size:15px;line-height:17px;text-align:center;font-weight:700;color:var(--muted);display:flex;align-items:center;justify-content:center;gap:8px;border:1.5px solid transparent}
+.starts button{flex:1 1 auto;min-width:min-content;background:var(--card);border-radius:10px;padding:0 9px;font-size:15px;line-height:17px;text-align:center;font-weight:700;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;white-space:nowrap;border:1.5px solid transparent}
 .starts button.on{color:var(--text);border-color:var(--text)}
-.starts button small{font-size:12.5px;font-weight:600;color:var(--muted);white-space:nowrap}
+.starts button small{font-size:12px;line-height:14px;font-weight:600;color:var(--muted);white-space:nowrap}
 
 .dirs{display:grid;grid-template-columns:1fr 1fr;gap:12px;flex:1;margin-top:6px;min-height:0}
 .dir{background:var(--inner);border-radius:10px;padding:16px;display:flex;flex-direction:column;min-width:0}
@@ -743,7 +744,7 @@ class HaPublictransportCard extends HTMLElement {
       const json = await this._get(`plan${key}`, 'v5/plan', {
         fromPlace: `${s.lat},${s.lon}`,
         toPlace: `${d.lat},${d.lon}`,
-        time: new Date(now + (s.walk || 0) * MIN).toISOString(),
+        time: new Date(now + ((s.walk || 0) - 2) * MIN).toISOString(),
         numItineraries: '6',
         detailedTransfers: 'false',
       }, 0);
@@ -826,7 +827,7 @@ class HaPublictransportCard extends HTMLElement {
     const t = now.getTime();
     const s = this._starts[this._start];
     this._mounted = 'ab';
-    const starts = this._starts.map((x, i) => `<button data-a="start" data-v="${i}" class="${i === this._start ? 'on' : ''}"><span>${esc(x.name)}</span>${x.walk ? `<small>${esc(x.walk)} min</small>` : ''}</button>`).join('');
+    const starts = this._starts.map((x, i) => `<button data-a="start" data-v="${i}" class="${i === this._start ? 'on' : ''}"><span>${esc(x.name)}</span>${x.walk ? `<small>${esc(x.walk)} min Weg</small>` : ''}</button>`).join('');
     this._stage.innerHTML = `<div class="c head wide">${this._headHtml(now)}</div>
       <div class="starts wide">${starts}</div>
       <div class="c">${this._leftHtml(s, t)}</div>

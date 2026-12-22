@@ -138,3 +138,9 @@ test('Tageslimit für Verbindungsabfragen', () => {
   assert.equal(L.takeQuota(q.state, now, 2).ok, false);
   assert.equal(L.takeQuota(q.state, now + 864e5, 2).ok, true);
 });
+
+test('Kurzer Weg zum Steig zählt nicht doppelt', () => {
+  const j = (sec) => ({ legs: [{ walk: true, sec }], rides: [{ start: now + 6 * L.MIN, plan: now + 6 * L.MIN, tripId: 'x' }], end: now + 20 * L.MIN });
+  assert.equal(L.nextJourneys([j(90)], [], now, 6).length, 1);
+  assert.equal(L.nextJourneys([j(300)], [], now, 6).length, 0);
+});
