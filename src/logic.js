@@ -206,7 +206,8 @@ export function liveJourney(j, deps) {
   const r = j.rides[0];
   const d = r.tripId && (deps || []).find((x) => x.tripId === r.tripId);
   const dep = d ? d.t : r.start;
-  const walk = j.legs[0].walk ? j.legs[0].sec * 1000 : 0;
+  // Wege bis 2 min führen nur zum Steig derselben Haltestelle und stecken schon im Fußweg von zu Hause.
+  const walk = j.legs[0].walk && j.legs[0].sec > 120 ? j.legs[0].sec * 1000 : 0;
   return { ...j, dep, leave: dep - walk, delay: d ? d.delay : r.live ? Math.round((r.start - r.plan) / MIN) : null, gone: !!(d && d.gone) };
 }
 /** Was als Nächstes erreichbar ist: noch nicht weg, früheste Ankunft zuerst; Umwege, die später ankommen, fallen raus. */
