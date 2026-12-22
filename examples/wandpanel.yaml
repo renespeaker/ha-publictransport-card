@@ -1,0 +1,36 @@
+# Eigene Ansicht „Bus & Bahn“ fürs Wall Panel (1280 × 1024)
+type: panel
+title: Bus & Bahn
+path: bus-bahn
+icon: mdi:bus-clock
+cards:
+  - type: custom:ha-publictransport-card
+    theme: auto
+    starts:                          # Haltestellen in der Nähe, oben auswählbar
+      - name: Lindenallee
+        lat: 51.0110
+        lon: 10.0180
+        walk: 4                      # Fußweg in Minuten
+        directions:                  # nur nötig, wenn die Richtungen eigene Namen bekommen sollen
+          - name: Zentrum
+            sub: Marktplatz, Bahnhof
+            match: [Bahnhof]         # Zieltext am Bus enthält …
+          - name: Dorfplatz          # ohne match: alles Übrige
+      - name: Marktplatz
+        lat: 51.0000
+        lon: 10.0000
+        walk: 12
+    board: Marktplatz                # zweite Tafel rechts neben den Zielen
+    destinations:
+      - name: Bahnhof
+        lat: 50.9925
+        lon: 9.9650
+      - name: Universität
+        lat: 50.9840
+        lon: 9.9850
+    rail_lines: [1, 2]               # Bahnlinien, die der Dienst als Bus meldet
+    strip: [Musterstadt]             # Ortsnamen, die vor Haltestellen wegfallen
+    map:                             # Ausschnitt des Liniennetzes
+      lat: 51.0000
+      lon: 10.0000
+      zoom: 13
