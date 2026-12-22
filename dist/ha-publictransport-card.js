@@ -378,12 +378,13 @@ function takeQuota(state, now, max, n = 1) {
 }
 
 
-const VERSION = '0.1.2';
+const VERSION = '0.1.3';
 const DESIGN_W = 1280;
 const DESIGN_H = 1024;
 const SEC = 1000;
 const MAP_W = 912;
 const MAP_H = 848;
+const PAR = 3; // so viele Abfragen gleichzeitig, mehr verstopft langsame Leitungen
 const PLAN_MAX = 600; // Verbindungsabfragen je Tag, Transitous erlaubt 720
 const STORE = 'ha-publictransport-card';
 
@@ -536,6 +537,9 @@ const store = {
   },
 };
 
+/** Wartezeit nach Fehlern: 30 s, 1, 2, 4, 8, höchstens 10 min. */
+const pause = (fails) => Math.min(10 * MIN, 30 * SEC * 2 ** (fails - 1));
+
 class HaPublictransportCard extends HTMLElement {
   setConfig(config) {
     const c = { theme: 'light', title: 'Bus & Bahn', rail_lines: [], strip: [], ...(config || {}) };
@@ -664,11 +668,11 @@ class HaPublictransportCard extends HTMLElement {
   async _get(key, path, params, every) {
     const now = Date.now();
     const b = (this._busy[key] = this._busy[key] || { t: 0, on: false, fails: 0 });
-    if (b.on || now - b.t < (b.fails ? Math.min(10 * MIN, 30 * SEC * 2 ** (b.fails - 1)) : every)) return null;
+    if (b.on || now - b.t < (b.fails ? pause(b.fails) : every)) return null;
     b.on = true;
     b.t = now;
     const abort = new AbortController();
-    const timer = setTimeout(() => abort.abort(), 20 * SEC);
+    const timer = setTimeout(() => abort.abort(), 40 * SEC);
     try {
       const res = await fetch(`${API}/${path}?${new URLSearchParams(params)}`, { signal: abort.signal, credentials: 'omit' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -678,7 +682,8 @@ class HaPublictransportCard extends HTMLElement {
       return json;
     } catch (e) {
       b.fails += 1;
-      this._err[path] = this._now().getTime();
+      b.why = e.name === 'AbortError' ? 'antwortet nicht' : /^HTTP/.test(e.message) ? `meldet Fehler ${e.message.slice(5)}` : 'nicht erreichbar';
+      this._err[path] = b.why;
       console.warn(`ha-publictransport-card: ${path} nicht geladen`, e);
       return null;
     } finally {
@@ -729,6 +734,7 @@ class HaPublictransportCard extends HTMLElement {
 
   /** Verbindungen zu den Zielen: eine Abfrage je Ziel, höchstens alle 30 Minuten oder wenn der Vorrat ausgeht. */
   _loadPlans(s, now) {
+    const running = () => Object.values(this._busy).filter((b) => b.on).length;
     this._dests.forEach(async (d, i) => {
       const key = `${this._start}|${i}`;
       const have = this._plan[key];
@@ -736,7 +742,8 @@ class HaPublictransportCard extends HTMLElement {
       const age = have ? now - have.t : Infinity;
       if (age < 5 * MIN || (left >= 2 && age < 30 * MIN)) return;
       const b = this._busy[`plan${key}`];
-      if (b && (b.on || (b.fails && Date.now() - b.t < 10 * MIN))) return;
+      if (b && (b.on || (b.fails && Date.now() - b.t < pause(b.fails)))) return;
+      if (running() >= PAR) return;
       const q = takeQuota(store.get('quota'), now, PLAN_MAX);
       this._full = !q.ok;
       if (!q.ok) return;
@@ -747,9 +754,24 @@ class HaPublictransportCard extends HTMLElement {
         time: new Date(now + ((s.walk || 0) - 2) * MIN).toISOString(),
         numItineraries: '6',
         detailedTransfers: 'false',
+        detailedLegs: 'false',
       }, 0);
       if (json) this._plan[key] = { t: now, list: journeys(json, this._opts) };
+      this._loadNext();
     });
+  }
+
+  /** Sobald eine Abfrage fertig ist, gleich die nächste starten und nicht auf den Sekundentakt warten. */
+  _loadNext() {
+    if (this._page === 'ab' && this._right !== 'board' && this._visible()) this._loadPlans(this._starts[this._start], this._now().getTime());
+  }
+
+  /** Warum für ein Ziel nichts dasteht: je Ziel, nicht für alle gemeinsam. */
+  _whyHtml(i, p) {
+    if (p) return 'Gerade keine Verbindung';
+    const b = this._busy[`plan${this._start}|${i}`];
+    if (b && b.fails) return b.on ? 'Neuer Versuch …' : `Fahrplandienst ${b.why}, neuer Versuch folgt`;
+    return this._full && !(b && b.on) ? 'Tageslimit erreicht' : 'Wird geladen …';
   }
 
   async _loadMap(now) {
@@ -764,7 +786,9 @@ class HaPublictransportCard extends HTMLElement {
       this._segsT = now;
       this._collect(this._segs);
       this._moveVehicles(this._now().getTime(), true);
+      this._queue();
     });
+    if (!this._segsT) return; // erst die Fahrzeuge, dann die Linienwege
     // Einmal je Stunde ein längeres Zeitfenster: daraus entstehen die vollständigen Linienwege.
     this._get('net', 'v5/map/trips', { ...box, startTime: at(now), endTime: at(now + 40 * MIN) }, 60 * MIN).then((json) => json && this._collect(segments(json, this._opts)));
   }
@@ -819,7 +843,7 @@ class HaPublictransportCard extends HTMLElement {
     const errs = Object.values(this._err).filter(Boolean);
     const d = this._dep[this._start];
     const stand = d ? ` · Stand ${hhmm(d.t)}` : '';
-    const mid = errs.length ? '<b style="color:var(--bad)">Fahrplandienst nicht erreichbar, letzte Daten</b>' : this._full ? 'Tageslimit für Verbindungen erreicht' : '';
+    const mid = errs.length ? `<b style="color:var(--bad)">Fahrplandienst ${errs[0]}, neuer Versuch folgt</b>` : this._full ? 'Tageslimit für Verbindungen erreicht' : '';
     return `<div class="foot"><span>${left}</span><span>${mid}</span><span>Daten: <a href="https://transitous.org/sources/" target="_blank" rel="noopener">Transitous</a>, © OpenStreetMap${stand}</span></div>`;
   }
 
@@ -907,8 +931,7 @@ class HaPublictransportCard extends HTMLElement {
     const rows = all.map(({ d, i, p, js }) => {
       const j = js[0];
       if (!j) {
-        const why = p ? 'Gerade keine Verbindung' : this._err['v5/plan'] ? 'Nicht erreichbar' : this._full ? 'Tageslimit erreicht' : 'Wird geladen …';
-        return `<button class="z" data-a="dest" data-v="${i}"><span><span class="n ell">${esc(d.name)}</span><span class="rt">${why}</span></span></button>`;
+        return `<button class="z" data-a="dest" data-v="${i}"><span><span class="n ell">${esc(d.name)}</span><span class="rt">${this._whyHtml(i, p)}</span></span></button>`;
       }
       const first = j.rides[0];
       return `<button class="z" data-a="dest" data-v="${i}"><span style="min-width:0"><span class="n ell">${esc(d.name)}</span><span class="rt">${j.rides.map((r) => chip(r)).join('›')}<span class="ell">ab ${esc(first.from)}</span></span></span>
@@ -918,7 +941,7 @@ class HaPublictransportCard extends HTMLElement {
     return `<h3>${tab || 'Ziele'}<span class="r">ab ${esc(s.name)}</span></h3><div class="zl">${rows}</div>`;
   }
 
-  _destHtml({ d, js, p }, s, t) {
+  _destHtml({ d, i, js, p }, s, t) {
     let room = 392;
     const list = [];
     for (const j of js) {
@@ -931,7 +954,7 @@ class HaPublictransportCard extends HTMLElement {
       ${j.legs.map((l) => (l.walk
     ? `<div class="leg mu"><span class="wi">${ic('walk')}</span>${durText(l.sec)} zu Fuß</div>`
     : `<div class="leg">${chip(l, 's')}<span class="num">${hhmm(l === j.rides[0] ? j.dep : l.start)}</span><span class="ell">${esc(l.from)}</span><span class="mu">bis</span><span class="num">${hhmm(l.end)}</span><span class="ell">${esc(l.dest)}</span></div>`)).join('')}</div>`).join('');
-    return `<h3><button class="back" data-a="dest" data-v="">${ic('back')}Ziele</button><span class="ell" style="font-size:17px;letter-spacing:0;text-transform:none;color:var(--text)">${esc(d.name)}</span><span class="r">ab ${esc(s.name)}</span></h3>${body || `<div class="empty">${p ? 'Gerade keine Verbindung.' : 'Wird geladen …'}</div>`}`;
+    return `<h3><button class="back" data-a="dest" data-v="">${ic('back')}Ziele</button><span class="ell" style="font-size:17px;letter-spacing:0;text-transform:none;color:var(--text)">${esc(d.name)}</span><span class="r">ab ${esc(s.name)}</span></h3>${body || `<div class="empty">${this._whyHtml(i, p)}</div>`}`;
   }
 
   _timetableHtml(s, t) {
@@ -1071,13 +1094,20 @@ class HaPublictransportCard extends HTMLElement {
       }
     }
     // Beschriftungen, die sich überdecken würden, weglassen; eigene Haltestellen und Ziele zuerst.
-    const boxes = [];
+    const boxes = [[MAP_W - 70, 0, MAP_W, 220]];
+    const own = [...this._starts, ...this._dests].map((p) => this._xy(p.lat, p.lon)).filter(inside);
+    own.forEach(([x, y]) => boxes.push([x - 7, y - 7, x + 7, y + 7]));
     const label = (x, y, text) => {
       const w = text.length * 7.6 + 6;
-      const r = [x + 10, y - 9, x + 10 + w, y + 9];
-      if (r[2] > MAP_W - 70 || y < 12 || y > MAP_H - 12 || boxes.some((q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1])) return '';
-      boxes.push(r);
-      return `<text x="${(x + 11).toFixed(1)}" y="${(y + 4.5).toFixed(1)}">${esc(text)}</text>`;
+      const spots = [[x + 10, y - 9, 'start'], [x - 10 - w, y - 9, 'end'], [x - w / 2, y - 27, 'middle'], [x - w / 2, y + 9, 'middle']];
+      for (const [l, t, anchor] of spots) {
+        const q = [l, t, l + w, t + 18];
+        if (l < 4 || q[2] > MAP_W - 4 || t < 4 || q[3] > MAP_H - 4 || boxes.some((o) => q[0] < o[2] && q[2] > o[0] && q[1] < o[3] && q[3] > o[1])) continue;
+        boxes.push(q);
+        const tx = anchor === 'start' ? l + 1 : anchor === 'end' ? q[2] - 1 : x;
+        return `<text x="${tx.toFixed(1)}" y="${(t + 13.5).toFixed(1)}" text-anchor="${anchor}">${esc(text)}</text>`;
+      }
+      return '';
     };
     let marks = '';
     let texts = '';

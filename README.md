@@ -55,7 +55,7 @@ Koordinaten findet man auf [openstreetmap.org](https://www.openstreetmap.org) mi
 Fahrplan, Live-Zeiten und Verbindungen kommen von [Transitous](https://transitous.org), einem freien, gemeinschaftlich betriebenen Dienst ([Quellen](https://transitous.org/sources/)), Kartendaten © [OpenStreetMap](https://www.openstreetmap.org/copyright)-Mitwirkende.
 
 - Der Browser fragt Transitous direkt ab. Dabei werden die Koordinaten der eingetragenen Haltestellen und Ziele übertragen.
-- Die [Nutzungsregeln](https://transitous.org/api/) von Transitous verlangen quelloffene, nichtkommerzielle Nutzung und Zurückhaltung bei den Abfragen. Deshalb lädt die Karte nur, solange sie sichtbar ist: Abfahrten und Fahrzeuge jede Minute, Verbindungen höchstens alle 30 Minuten und nie mehr als 600 am Tag.
+- Die [Nutzungsregeln](https://transitous.org/api/) von Transitous verlangen quelloffene, nichtkommerzielle Nutzung und Zurückhaltung bei den Abfragen. Deshalb lädt die Karte nur, solange sie sichtbar ist: Abfahrten und Fahrzeuge jede Minute, Verbindungen höchstens alle 30 Minuten und nie mehr als 600 am Tag. Es laufen höchstens drei Abfragen gleichzeitig; nach einem Fehler wartet die Karte 30 Sekunden, dann jeweils doppelt so lange (höchstens 10 Minuten) und zeigt so lange den Grund an.
 
 ## Entwickeln
 
