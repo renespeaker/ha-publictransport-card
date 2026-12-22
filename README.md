@@ -6,7 +6,7 @@ Eine Seite für Home Assistant, gebaut für ein Wall Panel (1280 × 1024, quer):
 
 ![Liniennetz mit Beispieldaten, hell](docs/vorschau-liniennetz.png)
 
-Dunkel: [Abfahrten](docs/vorschau-dunkel.png), [Liniennetz](docs/vorschau-liniennetz-dunkel.png). *Alle Haltestellen, Linien und Zeiten sind ausgedacht; in der Vorschau fehlt der Kartenhintergrund.*
+Dunkel: [Abfahrten](docs/vorschau-dunkel.png), [Liniennetz](docs/vorschau-liniennetz-dunkel.png). *Alle Haltestellen, Linien und Zeiten sind ausgedacht.*
 
 Gleiches Aussehen wie die anderen Wall-Panel-Karten, siehe [docs/design-system.md](docs/design-system.md).
 
@@ -42,7 +42,8 @@ Danach eine Ansicht vom Typ **Panel (eine Karte)** anlegen, siehe [Beispiel](exa
 | `rail_lines` | Linien, die als Bahn gelten sollen, auch wenn der Dienst sie als Bus meldet |
 | `strip` | Ortsnamen, die vor Haltestellen weggelassen werden |
 | `map` | Mitte und Zoom des Liniennetzes: `lat`, `lon`, `zoom` (Standard: erste Haltestelle, 13) |
-| `tiles` | `false` schaltet den Kartenhintergrund ab |
+| `tiles` | Optionaler Kartenhintergrund: Adresse eines Kachelservers mit `{z}`, `{x}`, `{y}`. Ohne Angabe erscheint nur das Liniennetz. Bei Diensten mit Schlüssel (z. B. CARTO) gehört er in diese Adresse |
+| `tiles_attribution` | Quellenangabe des Kachelservers |
 | `page` | `netz` öffnet zuerst das Liniennetz |
 | `theme` | `light` (Standard), `dark` oder `auto` (folgt Home Assistant) |
 | `title` | Überschrift, Standard „Bus & Bahn“ |
@@ -51,9 +52,9 @@ Koordinaten findet man auf [openstreetmap.org](https://www.openstreetmap.org) mi
 
 ## Datenquelle
 
-Fahrplan, Live-Zeiten und Verbindungen kommen von [Transitous](https://transitous.org), einem freien, gemeinschaftlich betriebenen Dienst ([Quellen](https://transitous.org/sources/)), Kartendaten © [OpenStreetMap](https://www.openstreetmap.org/copyright)-Mitwirkende, Kartenhintergrund © [CARTO](https://carto.com/attributions).
+Fahrplan, Live-Zeiten und Verbindungen kommen von [Transitous](https://transitous.org), einem freien, gemeinschaftlich betriebenen Dienst ([Quellen](https://transitous.org/sources/)), Kartendaten © [OpenStreetMap](https://www.openstreetmap.org/copyright)-Mitwirkende.
 
-- Der Browser fragt diese Dienste direkt ab. Dabei werden die Koordinaten der eingetragenen Haltestellen und Ziele übertragen.
+- Der Browser fragt Transitous direkt ab. Dabei werden die Koordinaten der eingetragenen Haltestellen und Ziele übertragen.
 - Die [Nutzungsregeln](https://transitous.org/api/) von Transitous verlangen quelloffene, nichtkommerzielle Nutzung und Zurückhaltung bei den Abfragen. Deshalb lädt die Karte nur, solange sie sichtbar ist: Abfahrten und Fahrzeuge jede Minute, Verbindungen höchstens alle 30 Minuten und nie mehr als 600 am Tag.
 
 ## Entwickeln

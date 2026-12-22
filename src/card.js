@@ -125,7 +125,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .leg{display:flex;align-items:center;gap:8px;font-size:14px;height:32px;min-width:0}.leg .chip{width:46px}.leg .wi{width:46px;display:grid;place-items:center;color:var(--muted);flex:none}.leg .num{font-weight:700;flex:none}
 .back{display:flex;align-items:center;gap:6px;height:44px;padding:0 12px 0 6px;border:1px solid var(--border);border-radius:10px;font-size:14px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--text)}
 
-.tt .lc{display:flex;gap:6px;overflow:hidden;min-width:0}.tt .lc button{padding:7px 2px}
+.tt .lc{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;min-width:0}.tt .lc button{padding:7px 2px}
 .g{display:grid;margin-top:2px;flex:1;min-height:0;align-content:start}
 .g>div{border-top:1px solid var(--line)}.g>div.hh,.g>div.x{border:0}
 .hh{text-align:center;font-size:14px;font-weight:700;color:var(--muted);padding:2px 0}.cur{background:var(--inner)}.hh.cur{color:var(--text)}
@@ -602,9 +602,9 @@ class HaPublictransportCard extends HTMLElement {
       const real = (d) => live.find((x) => x.tripId === d.tripId && x.plan === d.plan) || d;
       const nx = today ? g.deps.find((d) => real(d).t >= t - 30 * SEC && !real(d).gone) : null;
       const max = Math.max(1, ...Object.values(grids[gi]).map((x) => x.length));
-      const per = max <= 3 ? 1 : max <= 8 ? 2 : 3;
+      const per = max <= 3 ? 1 : 2;
       const lh = per === 1 ? 23 : Math.min(23, Math.floor(74 / Math.ceil(max / per)));
-      const fs = per === 1 ? 15 : per === 2 ? 13 : 11;
+      const fs = per === 1 ? 15 : Math.max(9, Math.min(13, lh - 1));
       const cells = hs.map((h) => `<div class="h ${today && h === curH ? 'cur' : ''}" style="grid-template-columns:repeat(${per},1fr);font-size:${fs}px;line-height:${lh}px;${per === 1 ? 'padding-left:5px;padding-right:5px' : ''}">${(grids[gi][h] || []).map((d) => {
         const r = real(d);
         const cls = d === nx ? 'nx' : r.gone ? 'go0' : today && r.t < t - 30 * SEC ? 'past' : d.night ? 'n' : '';
@@ -613,7 +613,7 @@ class HaPublictransportCard extends HTMLElement {
       return `<div class="lab"><b class="ell">${esc(g.name)}</b><span class="ell">${esc(g.sub)}</span></div>${cells}`;
     }).join('');
     const night = lines.filter((l) => l.night && list.some((d) => d.line === l.line)).map((l) => l.line).join(', ');
-    return `<h3>${title}${chips}${tabs}</h3><div class="g" style="${cols}">${headRow}${rows}</div>${this._footHtml(`Minuten je Stunde. Gelb = nächste Abfahrt${night ? `, unterstrichen = Nachtbus ${esc(night)}` : ''}`)}`;
+    return `<h3>${chips ? 'Fahrplan' : title}${chips}${tabs}</h3><div class="g" style="${cols}">${headRow}${rows}</div>${this._footHtml(`Minuten je Stunde. Gelb = nächste Abfahrt${night ? `, unterstrichen = Nachtbus ${esc(night)}` : ''}`)}`;
   }
 
   // ---- Liniennetz ----
@@ -624,7 +624,7 @@ class HaPublictransportCard extends HTMLElement {
       this._stage.innerHTML = `<div class="c head wide" id="head"></div>
         <div class="c map" id="map"><div class="ti" id="tiles"></div><div id="net"></div><div class="veh" id="veh"></div>
           <div class="zoom"><button data-a="zoom" data-v="1" aria-label="Größer">+</button><button data-a="zoom" data-v="-1" aria-label="Kleiner">−</button><button data-a="zoom" data-v="0" aria-label="Zurück zum Ausgangspunkt">${ic('aim')}</button></div>
-          <div class="info" id="info"></div><div class="osm">© OpenStreetMap, © CARTO</div></div>
+          <div class="info" id="info"></div><div class="osm">${esc(this._config.tiles_attribution || '© OpenStreetMap')}</div></div>
         <div class="c" id="side"></div><div class="wide" id="foot"></div>`;
       this._veh = new Map();
       this._drawMap();
@@ -662,7 +662,7 @@ class HaPublictransportCard extends HTMLElement {
     for (const d of (this._dep[this._start] || { list: [] }).list) if (!d.gone && d.t >= t && !own.has(d.line)) own.set(d.line, d.t);
     const rows = [...m.values()].filter((l) => l.n || l.line === this._sel).sort((a, b) => Number(own.has(b.line)) - Number(own.has(a.line)) || Number(b.rail) - Number(a.rail) || a.line.localeCompare(b.line, 'de', { numeric: true }));
     const show = rows.slice(0, 13);
-    const body = show.map((l) => `<button class="lr ${l.line === this._sel ? 'on' : ''}" data-a="sel" data-v="${esc(l.line)}">${chip(l, 's')}<span class="ell ${own.has(l.line) ? '' : 'mu'}">${own.has(l.line) ? `${esc(s.name)} ${inText(minutesTo(own.get(l.line), t))}` : l.live < l.n ? (l.live ? 'teils nach Fahrplan' : 'nach Fahrplan') : 'live'}</span><span class="cnt num">${l.n}</span></button>`).join('');
+    const body = show.map((l) => `<button class="lr ${l.line === this._sel ? 'on' : ''}" data-a="sel" data-v="${esc(l.line)}">${chip(l, 's')}<span class="ell ${own.has(l.line) ? '' : 'mu'}">${own.has(l.line) ? `ab ${esc(s.name)}` : l.live < l.n ? (l.live ? 'teils nach Fahrplan' : 'nach Fahrplan') : 'live'}</span><span class="cnt num">${own.has(l.line) ? `${inText(minutesTo(own.get(l.line), t))}` : `${l.n}×`}</span></button>`).join('');
     const wait = !this._segsT ? this._loadingHtml('v5/map/trips') : '<div class="empty">Gerade ist nichts unterwegs.</div>';
     return `<h3>${vs.length || ''} unterwegs<span class="r">${this._modeSeg()}</span></h3><div class="ll">${body || wait}</div>
       ${rows.length > show.length ? `<div class="mu" style="padding-top:8px">und ${rows.length - show.length} weitere Linien</div>` : ''}
@@ -687,8 +687,8 @@ class HaPublictransportCard extends HTMLElement {
     const el = this._root.getElementById('net');
     if (!el) return;
     const v = this._view;
-    const kind = this.getAttribute('data-theme') === 'dark' ? 'dark_all' : 'light_all';
-    this._root.getElementById('tiles').innerHTML = this._config.tiles === false ? '' : tiles(v.c, v.z, MAP_W, MAP_H).map((t) => `<img alt="" draggable="false" style="left:${t.left}px;top:${t.top}px" src="https://${'abcd'[(t.x + t.y) % 4]}.basemaps.cartocdn.com/${kind}/${v.z}/${t.x}/${t.y}@2x.png" onerror="this.remove()">`).join('');
+    const url = typeof this._config.tiles === 'string' ? this._config.tiles : '';
+    this._root.getElementById('tiles').innerHTML = !url ? '' : tiles(v.c, v.z, MAP_W, MAP_H).map((t) => `<img alt="" draggable="false" style="left:${t.left}px;top:${t.top}px" src="${esc(url.replace('{z}', v.z).replace('{x}', t.x).replace('{y}', t.y))}" onerror="this.remove()">`).join('');
     this._pts = this._pts || new Map();
     const path = (poly) => {
       if (!this._pts.has(poly)) this._pts.set(poly, decodePolyline(poly, 5));

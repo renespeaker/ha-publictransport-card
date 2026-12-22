@@ -107,7 +107,7 @@ export function answer(url) {
 }
 const P = (name, k, x = {}) => ({ name, lat: F[k][1], lon: F[k][2], ...x });
 export const CONFIG = {
-  theme: 'auto', height: '1024px', strip: ['Musterstadt'], tiles: false, board: 'Marktplatz',
+  theme: 'auto', height: '1024px', strip: ['Musterstadt'], board: 'Marktplatz',
   starts: [P('Lindenallee', 'linden', { walk: 4, directions: [{ name: 'Zentrum', sub: 'Marktplatz, Bahnhof', match: ['Bahnhof'] }, { name: 'Dorfplatz', sub: 'Seeufer' }] }), P('Stadtpark', 'park', { walk: 7 }), P('Marktplatz', 'markt', { walk: 12 }), P('Nordbahnhof', 'nord', { walk: 15 })],
   destinations: [P('Bahnhof', 'hbf'), P('Universität', 'uni'), P('Messe', 'messe'), P('Hafen', 'hafen'), P('Altstadt', 'alt'), P('Bergstraße', 'berg'), P('Nordbahnhof', 'nord'), P('Dorfplatz', 'dorf')],
 };

@@ -66,6 +66,7 @@ export function departures(json, start, opts = {}) {
     const plan = ms(s.place.scheduledDeparture || s.place.departure);
     const t = ms(s.place.departure || s.place.scheduledDeparture);
     const line = lineName(s);
+    if (line === '?') continue;
     const key = `${s.tripId || line + s.headsign}|${plan}`;
     if (seen.has(key)) continue;
     seen.add(key);
