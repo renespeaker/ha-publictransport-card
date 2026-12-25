@@ -378,7 +378,7 @@ function takeQuota(state, now, max, n = 1) {
 }
 
 
-const VERSION = '0.1.3';
+const VERSION = '0.1.4';
 const DESIGN_W = 1280;
 const DESIGN_H = 1024;
 const SEC = 1000;
@@ -499,6 +499,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .map .stp{fill:var(--card);stroke:var(--text);stroke-width:1.6}
 .map .own{fill:var(--accent);stroke:#16202A;stroke-width:2.2}
 .map .aim{fill:var(--text);stroke:var(--card);stroke-width:2}
+.map .hs circle{fill:var(--text);stroke:var(--card);stroke-width:2.5}.map .hs path{fill:var(--card)}
 .map text{font-size:13px;font-weight:700;fill:var(--text);paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round}
 .v{position:absolute;left:0;top:0;width:0;height:0;transition:transform 1s linear}
 .v button{position:absolute;transform:translate(-50%,-50%);font-size:13px;font-weight:800;line-height:18px;min-width:34px;text-align:center;padding:2px 6px;border-radius:7px;border:2px solid var(--muted);background:var(--card);box-shadow:0 1px 4px rgba(0,0,0,.35);white-space:nowrap}
@@ -568,8 +569,21 @@ class HaPublictransportCard extends HTMLElement {
     const m = c.map || {};
     this._home = { c: [Number(m.lat) || this._starts[0].lat, Number(m.lon) || this._starts[0].lon], z: Math.round(Number(m.zoom) || 13) };
     this._view = { ...this._home };
+    this._houseKey = '';
     this._mounted = null;
     this._queue();
+  }
+
+  // Eigenes Haus: eigene Angabe unter "house", sonst der Zuhause-Standort von Home Assistant.
+  _house() {
+    const h = this._config.house;
+    if (h === false) return null;
+    const own = h && typeof h === 'object' ? h : {};
+    const ha = (this._hass && this._hass.config) || {};
+    const lat = Number(own.lat ?? ha.latitude);
+    const lon = Number(own.lon ?? ha.longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || (!lat && !lon)) return null;
+    return { lat, lon, name: String(own.name || 'Zuhause') };
   }
 
   set hass(hass) {
@@ -581,6 +595,11 @@ class HaPublictransportCard extends HTMLElement {
       this._dark = dark;
       this._mounted = null;
       this._queue();
+    }
+    const key = JSON.stringify(this._house());
+    if (key !== this._houseKey) {
+      this._houseKey = key;
+      if (this._mounted === 'netz') this._drawMap();
     }
   }
 
@@ -1097,9 +1116,13 @@ class HaPublictransportCard extends HTMLElement {
     const boxes = [[MAP_W - 70, 0, MAP_W, 220]];
     const own = [...this._starts, ...this._dests].map((p) => this._xy(p.lat, p.lon)).filter(inside);
     own.forEach(([x, y]) => boxes.push([x - 7, y - 7, x + 7, y + 7]));
-    const label = (x, y, text) => {
+    const house = this._house();
+    const hxy = house && this._xy(house.lat, house.lon);
+    const showHouse = !!hxy && inside(hxy);
+    if (showHouse) boxes.push([hxy[0] - 13, hxy[1] - 13, hxy[0] + 13, hxy[1] + 13]);
+    const label = (x, y, text, r = 0) => {
       const w = text.length * 7.6 + 6;
-      const spots = [[x + 10, y - 9, 'start'], [x - 10 - w, y - 9, 'end'], [x - w / 2, y - 27, 'middle'], [x - w / 2, y + 9, 'middle']];
+      const spots = [[x + 10 + r, y - 9, 'start'], [x - 10 - r - w, y - 9, 'end'], [x - w / 2, y - 27 - r, 'middle'], [x - w / 2, y + 9 + r, 'middle']];
       for (const [l, t, anchor] of spots) {
         const q = [l, t, l + w, t + 18];
         if (l < 4 || q[2] > MAP_W - 4 || t < 4 || q[3] > MAP_H - 4 || boxes.some((o) => q[0] < o[2] && q[2] > o[0] && q[1] < o[3] && q[3] > o[1])) continue;
@@ -1111,6 +1134,12 @@ class HaPublictransportCard extends HTMLElement {
     };
     let marks = '';
     let texts = '';
+    let home = '';
+    if (showHouse) {
+      const [x, y] = hxy;
+      home = `<g class="hs" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="12"/><path d="M0-7 7-.8H5V6H1.6V1.8h-3.2V6H-5V-.8h-2Z"/></g>`;
+      texts += label(x, y, house.name, 6);
+    }
     this._starts.forEach((s, i) => {
       const [x, y] = this._xy(s.lat, s.lon);
       if (!inside([x, y])) return;
@@ -1129,7 +1158,7 @@ class HaPublictransportCard extends HTMLElement {
       small += `<circle class="stp" cx="${xy[0].toFixed(1)}" cy="${xy[1].toFixed(1)}" r="3.4"/>`;
       if (this._sel || v.z >= 14) texts += label(xy[0], xy[1], name);
     }
-    el.innerHTML = `<svg class="net" viewBox="0 0 ${MAP_W} ${MAP_H}"><g class="${this._sel ? 'dim' : ''}"><path class="bus" d="${groups.bus}"/><path class="rail" d="${groups.rail}"/></g>${groups.hl ? `<path class="case" d="${groups.hl}"/><path class="hl" d="${groups.hl}"/>` : ''}${small}${marks}${texts}</svg>`;
+    el.innerHTML = `<svg class="net" viewBox="0 0 ${MAP_W} ${MAP_H}"><g class="${this._sel ? 'dim' : ''}"><path class="bus" d="${groups.bus}"/><path class="rail" d="${groups.rail}"/></g>${groups.hl ? `<path class="case" d="${groups.hl}"/><path class="hl" d="${groups.hl}"/>` : ''}${small}${marks}${home}${texts}</svg>`;
   }
 
   _moveVehicles(t, jump) {
