@@ -42,6 +42,7 @@ Danach eine Ansicht vom Typ **Panel (eine Karte)** anlegen, siehe [Beispiel](exa
 | `rail_lines` | Linien, die als Bahn gelten sollen, auch wenn der Dienst sie als Bus meldet |
 | `strip` | Ortsnamen, die vor Haltestellen weggelassen werden |
 | `map` | Mitte und Zoom des Liniennetzes: `lat`, `lon`, `zoom` (Standard: erste Haltestelle, 13) |
+| `house` | Markierung „Zuhause“ im Liniennetz. Ohne Angabe: der Zuhause-Standort aus Home Assistant. Eigene Stelle mit `lat`, `lon` und optional `name`; `false` blendet sie aus |
 | `tiles` | Optionaler Kartenhintergrund: Adresse eines Kachelservers mit `{z}`, `{x}`, `{y}`. Ohne Angabe erscheint nur das Liniennetz. Bei Diensten mit Schlüssel (z. B. CARTO) gehört er in diese Adresse |
 | `tiles_attribution` | Quellenangabe des Kachelservers |
 | `page` | `netz` öffnet zuerst das Liniennetz |

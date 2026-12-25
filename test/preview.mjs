@@ -31,7 +31,7 @@ await Promise.all(all.map(async ([file, dark, clicks]) => {
     el.setConfig(CONFIG);
     el._now = () => NOW;
     document.getElementById('w').appendChild(el);
-    el.hass = { themes: { darkMode: d } };
+    el.hass = { themes: { darkMode: d }, config: { latitude: CONFIG.starts[0].lat - 0.0022, longitude: CONFIG.starts[0].lon + 0.0045 } };
   }, dark);
   await page.waitForTimeout(1500);
   for (const c of clicks) {
