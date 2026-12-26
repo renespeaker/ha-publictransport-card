@@ -378,7 +378,7 @@ function takeQuota(state, now, max, n = 1) {
 }
 
 
-const VERSION = '0.1.4';
+const VERSION = '0.1.5';
 const DESIGN_W = 1280;
 const DESIGN_H = 1024;
 const SEC = 1000;
@@ -433,7 +433,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .seg{display:flex;border:1px solid var(--border);border-radius:10px;overflow:hidden;flex:none}
 .seg button{height:44px;padding:0 14px;font-size:14px;font-weight:700;color:var(--muted);letter-spacing:0;text-transform:none}
 .seg button+button{border-left:1px solid var(--border)}
-.seg button.on{background:var(--inner);color:var(--text)}
+.seg button.on{background:var(--text);color:var(--card)}
 
 .chip{display:inline-block;min-width:46px;text-align:center;font-weight:800;font-size:15px;line-height:20px;padding:3px 7px;border-radius:7px;border:1.5px solid var(--border);white-space:nowrap;letter-spacing:0;color:var(--text);flex:none}
 .chip.bahn{background:var(--text);color:var(--card);border-color:var(--text)}
